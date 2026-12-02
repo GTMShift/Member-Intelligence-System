@@ -38,13 +38,13 @@ export function HeaderActions() {
     'w-full rounded-md px-3 py-2.5 text-left text-sm font-medium text-slate-800 hover:bg-slate-100';
 
   return (
-    <div className="flex items-center gap-3 sm:gap-4">
+    <div className="flex shrink-0 items-center gap-2 sm:gap-4">
       <button
         type="button"
         onClick={() => setMenuOpenForPath(location.pathname)}
         aria-label="Open menu"
         aria-expanded={menuOpen}
-        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/20 bg-white/5 text-white/80 hover:bg-white/10 hover:text-white"
+        className="inline-flex h-9 min-w-9 items-center justify-center gap-2 rounded-lg border border-white/20 bg-white/5 px-2 text-white/80 hover:bg-white/10 hover:text-white sm:px-3"
       >
         <svg
           className="h-5 w-5"
@@ -56,6 +56,10 @@ export function HeaderActions() {
         >
           <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
         </svg>
+        {/* Text label on wider screens; icon only on phones so the header still fits. */}
+        <span className="hidden text-sm font-medium sm:inline" aria-hidden="true">
+          Menu
+        </span>
       </button>
 
       {isAdmin && (
@@ -91,7 +95,7 @@ export function HeaderActions() {
       )}
 
       {user?.email && (
-        <span className="hidden max-w-[12rem] truncate text-sm text-white/60 sm:inline">
+        <span className="hidden max-w-[12rem] truncate text-sm text-white/60 md:inline">
           {user.email}
         </span>
       )}
@@ -99,7 +103,7 @@ export function HeaderActions() {
       <button
         type="button"
         onClick={handleSignOut}
-        className="rounded-md border border-white/20 bg-transparent px-3 py-1.5 text-sm font-medium text-white/80 hover:bg-white/10 hover:text-white"
+        className="shrink-0 whitespace-nowrap rounded-md border border-white/20 bg-transparent px-3 py-1.5 text-sm font-medium text-white/80 hover:bg-white/10 hover:text-white"
       >
         Sign out
       </button>
@@ -210,7 +214,7 @@ export function HeaderActions() {
                 onClick={() => go(memberId ? '/my-profile' : '/complete-profile')}
                 className={navButtonClass}
               >
-                My Profile
+                Edit Profile
               </button>
               <button
                 type="button"
