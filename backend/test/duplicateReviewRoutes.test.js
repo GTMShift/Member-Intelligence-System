@@ -147,3 +147,54 @@ test('duplicate scan uses member_profile columns that exist in the database', as
   assert.deepEqual(await response.json(), { scanned: 2, candidates: 1, added: 1 });
   assert.equal(insertedCandidates.length, 1);
 });
+
+test('duplicate scan reports zero matches as a successful scan', async (t) => {
+  const member = {
+    id: 'member-1',
+    first_name: 'Unique',
+    last_name: 'Person',
+    email: 'unique@example.test',
+    linkedin_url: null,
+    phone: null,
+  };
+  const scanClient = {
+    auth: client.auth,
+    from(table) {
+      if (table === 'profiles') return client.from(table);
+      let selectedColumns = '';
+      const chain = {
+        select(columns) {
+          selectedColumns = columns;
+          return chain;
+        },
+        is() {
+          return Promise.resolve({ data: [member], error: null });
+        },
+        in() {
+          if (table === 'member_profile') {
+            assert.equal(selectedColumns.includes('job_title'), false);
+            return Promise.resolve({ data: [{ member_id: member.id, company_id: null }], error: null });
+          }
+          if (table === 'employment_history') return Promise.resolve({ data: [], error: null });
+          throw new Error(`Unexpected table queried: ${table}`);
+        },
+        upsert() {
+          assert.fail('A scan with no matches should not write candidate rows');
+        },
+      };
+      return chain;
+    },
+  };
+  const app = express();
+  app.use(createDuplicateReviewRouter(scanClient));
+  const server = createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
+
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/scan`, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer admin-token' },
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { scanned: 1, candidates: 0, added: 0 });
+});

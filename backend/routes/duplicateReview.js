@@ -104,7 +104,7 @@ function createDuplicateReviewRouter(client = require('../supabaseClient')) {
     try {
       const snapshots = await fetchSnapshotsForScan(client);
       const candidates = buildDuplicateCandidates(snapshots);
-      if (!candidates.length) return res.json({ scanned: snapshots.length, proposed: 0 });
+      if (!candidates.length) return res.json({ scanned: snapshots.length, candidates: 0, added: 0 });
 
       // The database unique key prevents the same member pair from being re-flagged.
       const { data, error } = await client.from('duplicate_review_pairs').upsert(candidates, {
