@@ -176,34 +176,60 @@ function createDuplicateReviewRouter(client = require('../supabaseClient')) {
 }
 
 async function fetchSnapshotsForScan(client) {
-  const { data: members, error } = await client.from('members')
-    .select('id, first_name, last_name, email, linkedin_url, phone')
-    .is('merged_into_member_id', null);
+  const snapshots = [];
+  // Keep UUID filters short enough for the Data API's request URL limits.
+  for (let afterId; ;) {
+    const members = await fetchScanPage(client.from('members')
+      .select('id, first_name, last_name, email, linkedin_url, phone')
+      .is('merged_into_member_id', null), afterId);
+    if (!members.length) return snapshots;
+    snapshots.push(...await loadScanSignals(client, members));
+    afterId = members.at(-1).id;
+  }
+}
+
+async function fetchScanPage(query, afterId) {
+  if (afterId) query.gt('id', afterId);
+  const { data, error } = await query.order('id').limit(100);
   if (error) throw error;
-  const ids = (members ?? []).map((member) => member.id);
-  if (!ids.length) return [];
+  return data ?? [];
+}
+
+async function loadScanSignals(client, members) {
+  const ids = members.map((member) => member.id);
   const [profileResult, employmentResult] = await Promise.all([
     client.from('member_profile').select('member_id, company_id').in('member_id', ids),
-    client.from('employment_history').select('member_id, company, role, is_current').in('member_id', ids),
+    loadScanEmployment(client, ids),
   ]);
-  if (profileResult.error || employmentResult.error) throw new Error('Could not load duplicate signals');
+  if (profileResult.error) throw profileResult.error;
   const companyIds = [...new Set((profileResult.data ?? []).map((profile) => profile.company_id).filter(Boolean))];
   const companyResult = companyIds.length
     ? await client.from('companies').select('id, name').in('id', companyIds)
     : { data: [], error: null };
-  if (companyResult.error) throw new Error('Could not load duplicate signals');
+  if (companyResult.error) throw companyResult.error;
   const companies = new Map((companyResult.data ?? []).map((company) => [company.id, company.name]));
   const profiles = new Map((profileResult.data ?? []).map((profile) => [profile.member_id, {
     ...profile,
     company: { name: companies.get(profile.company_id) ?? null },
   }]));
   const histories = new Map(ids.map((id) => [id, []]));
-  for (const row of employmentResult.data ?? []) histories.get(row.member_id)?.push(row);
-  return (members ?? []).map((member) => ({
+  for (const row of employmentResult) histories.get(row.member_id)?.push(row);
+  return members.map((member) => ({
     ...member,
     profile: profiles.get(member.id) ?? null,
     employment_history: histories.get(member.id) ?? [],
   }));
+}
+
+async function loadScanEmployment(client, memberIds) {
+  const employment = [];
+  for (let afterId; ;) {
+    const rows = await fetchScanPage(client.from('employment_history')
+      .select('id, member_id, company, role, is_current').in('member_id', memberIds), afterId);
+    if (!rows.length) return employment;
+    employment.push(...rows);
+    afterId = rows.at(-1).id;
+  }
 }
 
 const router = createDuplicateReviewRouter();
