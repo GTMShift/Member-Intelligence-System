@@ -322,32 +322,27 @@ export function MyProfilePage() {
   return (
     <div className="flex min-h-screen flex-col bg-surface">
       <header className="bg-charcoal">
-        <div className="mx-auto flex max-w-2xl items-center justify-between px-4 py-4 sm:px-6">
-          <div>
-            <h1 className="text-lg font-semibold text-white">
+        <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <div className="min-w-0">
+            <h1 className="text-base font-semibold text-white sm:text-lg">
               SolutionExec Member Intelligence Platform
             </h1>
-            <p className="text-sm text-white/60">My profile</p>
+            <p className="text-sm text-white/60">Edit profile</p>
           </div>
           <button
             type="button"
             onClick={() => navigate('/portal')}
-            className="rounded-md border border-white/20 bg-transparent px-3 py-1.5 text-sm font-medium text-white/80 hover:bg-white/10 hover:text-white"
+            className="shrink-0 whitespace-nowrap rounded-md border border-white/20 bg-transparent px-3 py-1.5 text-sm font-medium text-white/80 hover:bg-white/10 hover:text-white"
           >
-            ← Back
+            ← Back to portal
           </button>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-2xl flex-1 px-4 py-8 sm:px-6">
         {error && (
-          <div className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3">
+          <div role="alert" className="mb-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3">
             <p className="text-sm text-red-700">{error}</p>
-          </div>
-        )}
-        {saved && (
-          <div className="mb-6 rounded-lg border border-sage bg-sage-tint px-4 py-3">
-            <p className="text-sm text-ink">Your profile has been updated.</p>
           </div>
         )}
 
@@ -401,7 +396,7 @@ export function MyProfilePage() {
                 </p>
               </>
             ) : (
-              <p className="mt-1 text-sm text-slate-500">No current job on file.</p>
+              <p className="mt-1 text-sm text-slate-500">No current job has been added yet.</p>
             )}
           </div>
 
@@ -555,7 +550,7 @@ export function MyProfilePage() {
                 ))}
               </ol>
             ) : (
-              <p className="text-sm text-slate-500">No employment history recorded.</p>
+              <p className="text-sm text-slate-500">No career history has been added yet.</p>
             )}
           </div>
         </section>
@@ -563,7 +558,7 @@ export function MyProfilePage() {
         <form onSubmit={handleSubmit} className="space-y-6">
           <section className="rounded-xl border border-slate-200 bg-white p-6">
             <h2 className="mb-4 text-sm font-semibold text-slate-900">Personal info</h2>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="first_name" className={LABEL_CLASS}>First name</label>
                 <input
@@ -606,10 +601,12 @@ export function MyProfilePage() {
                   name="phone"
                   value={form.phone}
                   onChange={handleChange}
+                  autoComplete="tel"
+                  placeholder="+1 (309) 445-3225"
                   className={INPUT_CLASS}
                 />
               </div>
-              <div className="col-span-2 flex flex-col gap-1.5">
+              <div className="flex flex-col gap-1.5 sm:col-span-2">
                 <label htmlFor="linkedin_url" className={LABEL_CLASS}>LinkedIn URL</label>
                 <input
                   id="linkedin_url"
@@ -808,7 +805,19 @@ export function MyProfilePage() {
             </div>
           </section>
 
-          <div className="flex justify-end pb-8">
+          {/* Feedback sits next to the button so it is visible where the member clicked. */}
+          <div className="flex flex-col-reverse items-stretch gap-3 pb-8 sm:flex-row sm:items-center sm:justify-end">
+            {saved && (
+              <p
+                role="status"
+                className="flex items-center gap-2 rounded-md border border-sage/30 bg-sage-tint px-3 py-2 text-sm font-medium text-ink"
+              >
+                <svg className="h-4 w-4 text-sage" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="m5 13 4 4L19 7" />
+                </svg>
+                Profile updated
+              </p>
+            )}
             <button
               type="submit"
               disabled={isSaving}

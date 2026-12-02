@@ -21,7 +21,7 @@ const LONG_VALUE_THRESHOLD = 50;
 function FieldGrid({ fields }: { fields: ProfileField[] }) {
   const visible = fields.filter((f) => f.value);
   if (visible.length === 0) {
-    return <p className="text-sm text-slate-500">No data available.</p>;
+    return <p className="text-sm text-slate-500">No company details have been added yet.</p>;
   }
 
   return (

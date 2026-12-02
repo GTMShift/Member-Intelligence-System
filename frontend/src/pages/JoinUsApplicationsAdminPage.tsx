@@ -107,9 +107,9 @@ useEffect(() => {
   return (
     <div className="min-h-screen bg-surface">
       <header className="bg-charcoal">
-        <div className="mx-auto flex max-w-[90rem] items-center justify-between px-4 py-4 sm:px-6">
-          <div>
-            <h1 className="text-lg font-semibold text-white">Join Us Applications</h1>
+        <div className="mx-auto flex max-w-[90rem] items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <div className="min-w-0">
+            <h1 className="text-base font-semibold text-white sm:text-lg">Join Us Applications</h1>
             <p className="text-sm text-white/60">
               Review and decide new member applications
             </p>

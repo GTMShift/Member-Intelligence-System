@@ -469,9 +469,9 @@ export function SpeakerApplicationsAdminPage() {
   return (
     <div className="flex min-h-screen flex-col bg-surface">
       <header className="border-b border-charcoal/80 bg-charcoal">
-        <div className="mx-auto flex max-w-[90rem] items-center justify-between px-4 py-4 sm:px-6">
-          <div>
-            <h1 className="text-lg font-semibold text-white">
+        <div className="mx-auto flex max-w-[90rem] items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <div className="min-w-0">
+            <h1 className="text-base font-semibold text-white sm:text-lg">
               SolutionExec Member Intelligence Platform
             </h1>
             <p className="text-sm text-white/60">Speaker applications</p>

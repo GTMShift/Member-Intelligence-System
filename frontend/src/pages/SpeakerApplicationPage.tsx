@@ -218,9 +218,9 @@ export function SpeakerApplicationPage() {
   return (
     <div className="flex min-h-screen flex-col bg-surface">
       <header className="border-b border-charcoal/80 bg-charcoal">
-        <div className="mx-auto flex max-w-[90rem] items-center justify-between px-4 py-4 sm:px-6">
-          <div>
-            <h1 className="text-lg font-semibold text-white">
+        <div className="mx-auto flex max-w-[90rem] items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <div className="min-w-0">
+            <h1 className="text-base font-semibold text-white sm:text-lg">
               SolutionExec Member Intelligence Platform
             </h1>
             <p className="text-sm text-white/60">Speaker application</p>
@@ -228,7 +228,7 @@ export function SpeakerApplicationPage() {
           <button
             type="button"
             onClick={() => navigate('/portal')}
-            className="rounded-md border border-white/20 bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20"
+            className="shrink-0 whitespace-nowrap rounded-md border border-white/20 bg-white/10 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/20"
           >
             ← Back to portal
           </button>
@@ -259,7 +259,7 @@ export function SpeakerApplicationPage() {
 
         <form onSubmit={handleSubmit} className="space-y-6">
 
-          <section className="rounded-xl border border-charcoal/15 bg-surface p-6">
+          <section className="rounded-xl border border-charcoal/15 bg-white p-6">
             <h2 className="mb-1 text-sm font-semibold text-ink">Your info</h2>
             <p className="mb-4 text-xs text-ink/50">Auto-filled from your member profile</p>
             <div className="grid grid-cols-2 gap-4">
