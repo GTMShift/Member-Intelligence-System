@@ -26,12 +26,31 @@ const STATUS_STYLES: Record<MemberAccessRequestStatus, string> = {
   rejected: 'bg-rose-100 text-rose-900',
 };
 
+const DECIDED_REQUEST_VISIBILITY_MS = 24 * 60 * 60 * 1000;
+
+function decidedRequestExpiresAt(request: MemberAccessRequest): number | null {
+  if (request.status !== 'approved' && request.status !== 'rejected') return null;
+  const decidedAt = Date.parse(request.reviewed_at ?? request.submitted_at);
+  return Number.isFinite(decidedAt) ? decidedAt + DECIDED_REQUEST_VISIBILITY_MS : null;
+}
+
 export function MemberAccessRequestsAdminPage() {
   const [requests, setRequests] = useState<MemberAccessRequest[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  const visibleRequests = requests.filter((request) => {
+    const expiresAt = decidedRequestExpiresAt(request);
+    return expiresAt === null || now < expiresAt;
+  });
+  const nextDecidedExpiry = requests.reduce<number | null>((next, request) => {
+    const expiresAt = decidedRequestExpiresAt(request);
+    if (expiresAt === null || expiresAt <= now) return next;
+    return next === null || expiresAt < next ? expiresAt : next;
+  }, null);
 
   const reload = useCallback(async () => {
     try {
@@ -53,6 +72,15 @@ export function MemberAccessRequestsAdminPage() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (nextDecidedExpiry === null) return;
+    const timer = window.setTimeout(
+      () => setNow(Date.now()),
+      Math.max(0, nextDecidedExpiry - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [nextDecidedExpiry]);
 
   const decide = async (request: MemberAccessRequest, decision: 'approved' | 'rejected') => {
     setBusyId(request.id);
@@ -81,17 +109,19 @@ export function MemberAccessRequestsAdminPage() {
 
       <main className="mx-auto w-full max-w-[90rem] flex-1 px-4 py-8 sm:px-6">
         <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm leading-6 text-amber-950">
-          Accept creates or reuses the member record and links the applicant’s account. Reject closes the request without granting portal access.
+          Accept creates or reuses the member record and links the applicant’s account. Approved and rejected requests are hidden here after 24 hours; pending requests remain until decided. Request history and member access are retained.
         </div>
 
         {error && <p role="alert" className="mb-5 rounded-lg bg-rose-50 px-4 py-3 text-sm text-rose-800">{error}</p>}
         {loading ? (
           <p className="text-sm text-slate-600">Loading requests…</p>
-        ) : requests.length === 0 ? (
-          <div className="rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-600">There are no member access requests yet.</div>
+        ) : visibleRequests.length === 0 ? (
+          <div className="rounded-xl border border-slate-200 bg-white p-8 text-sm text-slate-600">
+            {requests.length === 0 ? 'There are no member access requests yet.' : 'There are no requests to display.'}
+          </div>
         ) : (
           <div className="space-y-5">
-            {requests.map((request) => {
+            {visibleRequests.map((request) => {
               const submitted = request.submitted_data ?? {};
               const name = `${displayValue(submitted.first_name)} ${displayValue(submitted.last_name)}`;
               return (

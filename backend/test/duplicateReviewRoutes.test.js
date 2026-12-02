@@ -86,3 +86,64 @@ test('duplicate review endpoints require an admin profile', async (t) => {
     assert.equal(rpcCall, undefined);
   });
 });
+
+test('duplicate scan uses member_profile columns that exist in the database', async (t) => {
+  const members = [
+    { id: 'member-1', first_name: 'Same', last_name: 'Person', email: 'same@example.test', linkedin_url: null, phone: null },
+    { id: 'member-2', first_name: 'Same', last_name: 'Person', email: 'same@example.test', linkedin_url: null, phone: null },
+  ];
+  let insertedCandidates = [];
+  const scanClient = {
+    auth: client.auth,
+    from(table) {
+      if (table === 'profiles') return client.from(table);
+      let selectedColumns = '';
+      const chain = {
+        select(columns) {
+          selectedColumns = columns;
+          return chain;
+        },
+        is() {
+          return Promise.resolve({ data: members, error: null });
+        },
+        in() {
+          if (table === 'member_profile') {
+            if (selectedColumns.split(',').map((column) => column.trim()).includes('job_title')) {
+              return Promise.resolve({ data: null, error: new Error('column member_profile.job_title does not exist') });
+            }
+            return Promise.resolve({
+              data: members.map((member) => ({ member_id: member.id, company_id: null })),
+              error: null,
+            });
+          }
+          if (table === 'employment_history') return Promise.resolve({ data: [], error: null });
+          throw new Error(`Unexpected table queried: ${table}`);
+        },
+        upsert(candidates, options) {
+          assert.equal(options.onConflict, 'member_low_id,member_high_id');
+          insertedCandidates = candidates;
+          return {
+            select: async () => ({
+              data: candidates.map((_, index) => ({ id: `pair-${index + 1}` })),
+              error: null,
+            }),
+          };
+        },
+      };
+      return chain;
+    },
+  };
+  const app = express();
+  app.use(createDuplicateReviewRouter(scanClient));
+  const server = createServer(app);
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
+
+  const response = await fetch(`http://127.0.0.1:${server.address().port}/scan`, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer admin-token' },
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { scanned: 2, candidates: 1, added: 1 });
+  assert.equal(insertedCandidates.length, 1);
+});

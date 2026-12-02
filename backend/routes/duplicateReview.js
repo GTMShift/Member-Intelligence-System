@@ -32,7 +32,7 @@ function createDuplicateReviewRouter(client = require('../supabaseClient')) {
     if (!memberIds.length) return {};
     const [memberResult, profileResult, employmentResult] = await Promise.all([
       client.from('members').select('id, first_name, last_name, email, linkedin_url, phone, created_at').in('id', memberIds),
-      client.from('member_profile').select('member_id, job_title, seniority_level, company_id, city, state_region, country').in('member_id', memberIds),
+      client.from('member_profile').select('member_id, seniority_level, company_id, city, state_region, country').in('member_id', memberIds),
       client.from('employment_history').select('id, member_id, company, role, start_date, end_date, is_current, source').in('member_id', memberIds).order('start_date', { ascending: false }),
     ]);
     if (memberResult.error || profileResult.error || employmentResult.error) throw new Error('Could not load member comparison data');
@@ -50,11 +50,18 @@ function createDuplicateReviewRouter(client = require('../supabaseClient')) {
     const employment = new Map(memberIds.map((id) => [id, []]));
     for (const row of employmentResult.data ?? []) employment.get(row.member_id)?.push(row);
 
-    const snapshots = Object.fromEntries((memberResult.data ?? []).map((member) => [member.id, {
-      ...member,
-      profile: profiles.get(member.id) ?? null,
-      employment_history: employment.get(member.id) ?? [],
-    }]));
+    const snapshots = Object.fromEntries((memberResult.data ?? []).map((member) => {
+      const employmentHistory = employment.get(member.id) ?? [];
+      const profile = profiles.get(member.id);
+      return [member.id, {
+        ...member,
+        profile: profile ? {
+          ...profile,
+          job_title: employmentHistory.find((job) => job.is_current)?.role ?? null,
+        } : null,
+        employment_history: employmentHistory,
+      }];
+    }));
 
     const linkedResults = await Promise.all(LINKED_TABLES.map(async ([table, column]) => {
       const { data, error } = await client.from(table).select(`id, ${column}`).in(column, memberIds);
@@ -106,7 +113,8 @@ function createDuplicateReviewRouter(client = require('../supabaseClient')) {
       }).select('id');
       if (error) throw error;
       return res.json({ scanned: snapshots.length, candidates: candidates.length, added: data?.length ?? 0 });
-    } catch {
+    } catch (error) {
+      console.error('[duplicate-review] scan failed', error);
       return res.status(500).json({ error: 'Could not scan member records for duplicates' });
     }
   });
@@ -175,7 +183,7 @@ async function fetchSnapshotsForScan(client) {
   const ids = (members ?? []).map((member) => member.id);
   if (!ids.length) return [];
   const [profileResult, employmentResult] = await Promise.all([
-    client.from('member_profile').select('member_id, job_title, company_id').in('member_id', ids),
+    client.from('member_profile').select('member_id, company_id').in('member_id', ids),
     client.from('employment_history').select('member_id, company, role, is_current').in('member_id', ids),
   ]);
   if (profileResult.error || employmentResult.error) throw new Error('Could not load duplicate signals');
