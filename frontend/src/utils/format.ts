@@ -52,3 +52,42 @@ export function fullName(
 
   return combined || '—';
 }
+
+/**
+ * Formats a phone number for display. US/Canada numbers (10 digits, or 11
+ * starting with 1) become `+1 (309) 445-3225`. Anything else is returned
+ * trimmed, unchanged, so international numbers are never mangled. Display
+ * only: the stored value is not modified.
+ */
+export function formatPhone(phone: string | null | undefined): string | null {
+  const trimmed = phone?.trim();
+  if (!trimmed) return null;
+
+  // Ignore a trailing extension when counting digits.
+  const [main, extension] = trimmed.split(/\s*(?:ext\.?|x|#)\s*/i);
+  const digits = main.replace(/\D/g, '');
+  const national =
+    digits.length === 10 ? digits : digits.length === 11 && digits.startsWith('1') ? digits.slice(1) : null;
+
+  if (!national || (main.trim().startsWith('+') && !main.trim().startsWith('+1'))) {
+    return trimmed;
+  }
+
+  const formatted = `+1 (${national.slice(0, 3)}) ${national.slice(3, 6)}-${national.slice(6)}`;
+  return extension ? `${formatted} ext. ${extension}` : formatted;
+}
+
+/** Returns whichever of the timestamps is most recent, ignoring empty or invalid values. */
+export function latestTimestamp(...timestamps: (string | null | undefined)[]): string | null {
+  let latest: string | null = null;
+  let latestTime = -Infinity;
+  for (const timestamp of timestamps) {
+    if (!timestamp) continue;
+    const time = new Date(timestamp).getTime();
+    if (!Number.isNaN(time) && time > latestTime) {
+      latest = timestamp;
+      latestTime = time;
+    }
+  }
+  return latest;
+}
