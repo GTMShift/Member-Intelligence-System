@@ -3,7 +3,7 @@ import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { MemberProfileCard } from '../components/MemberProfileCard';
 import { useAuth } from '../context/authShared';
 import { MOCK_MEMBERS } from '../testFixtures/members';
-import { formatTimestamp } from '../utils/format';
+import { formatTimestamp, latestTimestamp } from '../utils/format';
 import { renderWithProviders } from './testHelpers';
  
 // Mock Supabase so InteractionTimeline's DB fetches don't fail in the test
@@ -81,15 +81,32 @@ describe('MemberProfileCard', () => {
     vi.clearAllMocks();
   });
  
-  it('renders member name, job_title, city, and last_updated timestamp', async () => {
+  it('renders member name, job_title, city, and a single profile-updated date', async () => {
     await renderProfile('admin');
  
     expect(screen.getByRole('heading', { name: 'Sarah Chen' })).toBeInTheDocument();
     expect(screen.getAllByText('VP of Sales').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Chicago')).toBeInTheDocument();
-    expect(
-      screen.getByText(`Last updated ${formatTimestamp(sarah.last_updated)}`),
-    ).toBeInTheDocument();
+    const updated = latestTimestamp(sarah.last_updated, sarah.profile.updated_at);
+    expect(screen.getByText(`Profile updated ${formatTimestamp(updated)}`)).toBeInTheDocument();
+    expect(screen.queryByText(/Last updated/)).not.toBeInTheDocument();
+  });
+
+  it('shows a formatted phone number and a readable start date', async () => {
+    await renderProfile('member');
+
+    expect(screen.getByText('+1 (312) 555-0101 · Started Mar 1, 2024')).toBeInTheDocument();
+    expect(screen.queryByText(/2024-03-01/)).not.toBeInTheDocument();
+  });
+
+  it('uses plain-language visibility badges instead of tier numbers', async () => {
+    await renderProfile('member');
+
+    expect(screen.getByText('Profile Information')).toBeInTheDocument();
+    expect(screen.getByText('Visible to members')).toBeInTheDocument();
+    expect(screen.getByText('Feedback & Corrections')).toBeInTheDocument();
+    expect(screen.getByText('Private · Only you and administrators can view this')).toBeInTheDocument();
+    expect(screen.queryByText(/Tier \d/)).not.toBeInTheDocument();
   });
  
   it('company name renders as a clickable link', async () => {

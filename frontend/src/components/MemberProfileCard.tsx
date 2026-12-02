@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { getMember } from '../api/membersApi';
 import { updateMemberAsAdmin, type AdminUpdateMemberInput } from '../api/adminUpdateMember';
 import { calculateFitScore, suggestIcpBucket, type IcpBucketSuggestion } from '../api/icpScoring';
 import { createNotification } from '../api/notificationsApi';
 import { useAuth } from '../context/authShared';
 import type { EnrichmentResult, MemberDataEntry, MemberDetail } from '../types/api';
-import { formatTimestamp, fullName } from '../utils/format';
+import { formatPhone, formatTimestamp, fullName, latestTimestamp } from '../utils/format';
+import { formatEmploymentDate } from '../lib/employmentForm';
 import { formatEnrichmentStartDate, normalizeFullEnrichRecord } from '../utils/enrichment';
 import { EnrichmentReviewPanel } from './EnrichmentReviewPanel';
 import { InteractionTimeline } from './InteractionTimeline';
@@ -120,34 +121,24 @@ interface ProfileField {
   value: string | null | undefined;
 }
 
-// Values over this length stack (label above, left-aligned text below)
-// instead of sitting inline as a row — a right-aligned paragraph reads badly.
-const LONG_VALUE_THRESHOLD = 50;
-
-function FieldGrid({ fields }: { fields: ProfileField[] }) {
+// Labels and values sit in a constrained two-column grid so each value stays
+// close to its label instead of being pushed to the far edge of the card.
+function FieldGrid({ fields, emptyMessage }: { fields: ProfileField[]; emptyMessage: string }) {
   const visible = fields.filter((f) => f.value);
   if (visible.length === 0) {
-    return <p className="text-sm text-slate-500">No data available.</p>;
+    return <p className="text-sm text-slate-500">{emptyMessage}</p>;
   }
   return (
-    <dl className="divide-y divide-slate-100">
-      {visible.map((field) => {
-        const isLong = (field.value?.length ?? 0) > LONG_VALUE_THRESHOLD;
-        if (isLong) {
-          return (
-            <div key={field.label} className="py-1.5">
-              <dt className="text-sm text-slate-500">{field.label}</dt>
-              <dd className="mt-0.5 text-sm text-slate-900">{field.value}</dd>
-            </div>
-          );
-        }
-        return (
-          <div key={field.label} className="flex items-baseline justify-between gap-4 py-1.5">
-            <dt className="shrink-0 text-sm text-slate-500">{field.label}</dt>
-            <dd className="text-right text-sm text-slate-900">{field.value}</dd>
-          </div>
-        );
-      })}
+    <dl className="max-w-2xl divide-y divide-slate-100">
+      {visible.map((field) => (
+        <div
+          key={field.label}
+          className="grid grid-cols-[7rem_minmax(0,1fr)] gap-3 py-1.5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-4"
+        >
+          <dt className="text-sm text-slate-500">{field.label}</dt>
+          <dd className="break-words text-sm text-slate-900">{field.value}</dd>
+        </div>
+      ))}
     </dl>
   );
 }
@@ -156,11 +147,13 @@ function TierSection({
   title,
   description,
   tierColor,
+  action,
   children,
 }: {
   title: string;
   description: string;
   tierColor: 'neutral' | 'sage' | 'orange';
+  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   const borderColors = {
@@ -175,11 +168,12 @@ function TierSection({
   };
   return (
     <section className={`rounded-xl border ${borderColors[tierColor]} bg-white p-5`}>
-      <div className="mb-4 flex items-center gap-2">
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <h3 className="text-base font-semibold text-slate-900">{title}</h3>
         <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${badgeColors[tierColor]}`}>
           {description}
         </span>
+        {action && <div className="ml-auto">{action}</div>}
       </div>
       {children}
     </section>
@@ -193,14 +187,37 @@ const FEEDBACK_PROMPT_LABELS: Record<string, string> = {
   mandate: 'Team dynamics / mandates',
 };
 
-function FeedbackPrompts({ entries }: { entries: MemberDataEntry[] }) {
+function FeedbackPrompts({
+  entries,
+  onReportCorrection,
+}: {
+  entries: MemberDataEntry[];
+  onReportCorrection?: () => void;
+}) {
   const feedbackEntries = entries.filter(
     (e) =>
       e.tier === 'user_editable' &&
       ['challenge', 'event_feedback', 'interest', 'mandate'].includes(e.category),
   );
   if (feedbackEntries.length === 0) {
-    return <p className="text-sm text-slate-500">No member-submitted feedback yet.</p>;
+    return (
+      <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed border-slate-300 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm text-slate-500">
+          {onReportCorrection
+            ? 'You haven’t sent any feedback or corrections yet. If something on your profile is wrong, let us know.'
+            : 'This member hasn’t sent any feedback or corrections yet.'}
+        </p>
+        {onReportCorrection && (
+          <button
+            type="button"
+            onClick={onReportCorrection}
+            className="shrink-0 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Report a correction
+          </button>
+        )}
+      </div>
+    );
   }
   const grouped = feedbackEntries.reduce<Record<string, MemberDataEntry[]>>((acc, entry) => {
     if (!acc[entry.category]) acc[entry.category] = [];
@@ -606,6 +623,7 @@ function IcpScoringAssistant({
 
 export function MemberProfileCard({ memberId }: MemberProfileCardProps) {
   const { role, isAdmin, user } = useAuth();
+  const navigate = useNavigate();
   const [member, setMember] = useState<MemberDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -616,6 +634,7 @@ export function MemberProfileCard({ memberId }: MemberProfileCardProps) {
   const [editForm, setEditForm] = useState<EditFormState | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const loadMember = useCallback(async () => {
@@ -782,6 +801,7 @@ export function MemberProfileCard({ memberId }: MemberProfileCardProps) {
 
   const startEditing = () => {
     setSaveError(null);
+    setSaveMessage(null);
     setEditForm({
       first_name: member.first_name,
       last_name: member.last_name,
@@ -842,6 +862,7 @@ export function MemberProfileCard({ memberId }: MemberProfileCardProps) {
       await loadMember();
       setIsEditing(false);
       setEditForm(null);
+      setSaveMessage('Profile updated.');
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Failed to save changes');
     } finally {
@@ -852,13 +873,16 @@ export function MemberProfileCard({ memberId }: MemberProfileCardProps) {
   const identityFields: ProfileField[] = [
     { label: 'Email', value: member.email },
     { label: 'LinkedIn', value: member.linkedin_url },
-    { label: 'Phone', value: member.phone },
+    { label: 'Phone', value: formatPhone(member.phone) },
     { label: 'Work email (enriched)', value: profile.work_email_enriched },
   ];
 
   const roleFields: ProfileField[] = [
     { label: 'Job title', value: currentRole },
-    { label: 'Job start date', value: profile.current_job_start_date },
+    {
+      label: 'Job start date',
+      value: profile.current_job_start_date ? formatEmploymentDate(profile.current_job_start_date) : null,
+    },
     { label: 'Seniority level', value: profile.seniority_level },
   ];
 
@@ -892,9 +916,9 @@ export function MemberProfileCard({ memberId }: MemberProfileCardProps) {
 
   return (
     <div ref={scrollRef} className={`h-full overflow-y-auto ${loading ? 'opacity-60 transition-opacity' : ''}`}>
-      <div className="bg-surface px-6 py-5">
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex items-start gap-4">
+      <div className="bg-surface px-4 py-5 sm:px-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex min-w-0 items-start gap-4">
             <AvatarCircle avatarUrl={profile.avatar_url} firstName={member.first_name} />
             <div className="min-w-0 flex-1">
               <h2 className="text-xl font-semibold text-slate-900">
@@ -923,9 +947,9 @@ export function MemberProfileCard({ memberId }: MemberProfileCardProps) {
               {(member.phone || profile.current_job_start_date) && (
                 <p className="mt-1 text-xs text-slate-500">
                   {[
-                    member.phone ? `Phone ${member.phone}` : null,
+                    formatPhone(member.phone),
                     profile.current_job_start_date
-                      ? `Started ${profile.current_job_start_date}`
+                      ? `Started ${formatEmploymentDate(profile.current_job_start_date)}`
                       : null,
                   ]
                     .filter(Boolean)
@@ -933,10 +957,7 @@ export function MemberProfileCard({ memberId }: MemberProfileCardProps) {
                 </p>
               )}
               <p className="mt-2 text-xs text-slate-400">
-                Last updated {formatTimestamp(member.last_updated)}
-                {profile.updated_at !== member.last_updated && (
-                  <> · Profile updated {formatTimestamp(profile.updated_at)}</>
-                )}
+                Profile updated {formatTimestamp(latestTimestamp(member.last_updated, profile.updated_at))}
               </p>
               {enrichError && (
                 <p className="mt-2 text-xs text-red-600">{enrichError}</p>
@@ -987,14 +1008,19 @@ export function MemberProfileCard({ memberId }: MemberProfileCardProps) {
         </div>
 
         {saveError && (
-          <p className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className="mt-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
             {saveError}
+          </p>
+        )}
+        {saveMessage && !isEditing && (
+          <p role="status" className="mt-3 rounded-md border border-sage/30 bg-sage-tint px-3 py-2 text-sm text-ink">
+            {saveMessage}
           </p>
         )}
       </div>
 
-      <div className="space-y-5 p-6">
-        <TierSection title="Public Profile" description="Tier 1 · Visible to all" tierColor="neutral">
+      <div className="space-y-5 px-4 py-6 sm:p-6">
+        <TierSection title="Profile Information" description="Visible to members" tierColor="neutral">
           <div className="space-y-5">
             <div>
               <h4 className="mb-2 text-sm font-semibold text-slate-700">Identity</h4>
@@ -1046,7 +1072,7 @@ export function MemberProfileCard({ memberId }: MemberProfileCardProps) {
                   </p>
                 </div>
               ) : (
-                <FieldGrid fields={identityFields} />
+                <FieldGrid fields={identityFields} emptyMessage="No contact details have been added yet." />
               )}
             </div>
 
@@ -1091,7 +1117,7 @@ export function MemberProfileCard({ memberId }: MemberProfileCardProps) {
                   </div>
                 </div>
               ) : (
-                <FieldGrid fields={roleFields} />
+                <FieldGrid fields={roleFields} emptyMessage="No current role has been added yet." />
               )}
             </div>
 
@@ -1156,7 +1182,7 @@ export function MemberProfileCard({ memberId }: MemberProfileCardProps) {
                   </div>
                 </div>
               ) : (
-                <FieldGrid fields={locationFields} />
+                <FieldGrid fields={locationFields} emptyMessage="No location has been added yet." />
               )}
             </div>
 
@@ -1172,26 +1198,34 @@ export function MemberProfileCard({ memberId }: MemberProfileCardProps) {
                         {job.is_current && <span className="ml-2 text-xs font-medium text-sage">Current</span>}
                       </p>
                       <p className="text-xs text-slate-500">
-                        {job.start_date ?? 'Start date not listed'} – {job.is_current ? 'Present' : job.end_date ?? 'End date not listed'}
+                        {formatEmploymentDate(job.start_date, 'Start date not listed')} –{' '}
+                        {job.is_current ? 'Present' : formatEmploymentDate(job.end_date, 'End date not listed')}
                       </p>
                     </li>
                   ))}
                 </ol>
               ) : (
-                <p className="text-sm text-slate-500">No employment history recorded.</p>
+                <p className="text-sm text-slate-500">No career history has been added yet.</p>
               )}
               <h4 className="mb-2 mt-4 text-sm font-semibold text-slate-700">Profile source</h4>
-              <FieldGrid fields={historyFields} />
+              <FieldGrid fields={historyFields} emptyMessage="No profile source has been recorded." />
             </div>
           </div>
         </TierSection>
 
-        <TierSection title="Member Feedback" description="Tier 2 · User-editable" tierColor="sage">
-          <FeedbackPrompts entries={userEditableEntries} />
+        <TierSection
+          title="Feedback & Corrections"
+          description={isAdmin ? 'Private · Only the member and administrators can view this' : 'Private · Only you and administrators can view this'}
+          tierColor="sage"
+        >
+          <FeedbackPrompts
+            entries={userEditableEntries}
+            onReportCorrection={isAdmin ? undefined : () => navigate('/my-profile')}
+          />
         </TierSection>
 
         {isAdmin && (
-          <TierSection title="Admin Intelligence" description="Tier 3 · Admin only" tierColor="orange">
+          <TierSection title="Admin Intelligence" description="Admin only" tierColor="orange">
             <div className="space-y-4">
               {!isEditing && (
                 <IcpScoringAssistant
@@ -1248,7 +1282,7 @@ export function MemberProfileCard({ memberId }: MemberProfileCardProps) {
                   </p>
                 </div>
               ) : (
-                adminProfileFields.length > 0 && <FieldGrid fields={adminProfileFields} />
+                adminProfileFields.length > 0 && <FieldGrid fields={adminProfileFields} emptyMessage="No ICP details have been added yet." />
               )}
 
               {adminOnlyEntries.length > 0 ? (
@@ -1260,7 +1294,7 @@ export function MemberProfileCard({ memberId }: MemberProfileCardProps) {
                     ))}
                 </div>
               ) : (
-                <p className="text-sm text-slate-500">No admin notes or transcripts.</p>
+                <p className="text-sm text-slate-500">No admin notes or transcripts have been added yet.</p>
               )}
             </div>
           </TierSection>
