@@ -6,6 +6,7 @@ function createAuthMiddleware(client) {
     if (!match) return res.status(401).json({ error: 'Authentication required' });
 
     try {
+      // Supabase verifies the bearer token; request-body IDs and role claims are not proof of identity.
       const { data, error } = await getClient().auth.getUser(match[1]);
       if (error || !data?.user) {
         return res.status(401).json({ error: 'Invalid or expired token' });
@@ -21,6 +22,7 @@ function createAuthMiddleware(client) {
     return async (req, res, next) => {
       if (!req.user) return res.status(401).json({ error: 'Authentication required' });
       try {
+        // Read authorization data from the trusted profile row, not user-editable auth metadata.
         const { data: profile, error } = await getClient()
           .from('profiles')
           .select('role, member_id')

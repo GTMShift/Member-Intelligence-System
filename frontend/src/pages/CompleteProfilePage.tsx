@@ -343,6 +343,7 @@ export function CompleteProfilePage() {
   }, [form]);
 
   useEffect(() => {
+    // After an admin accepts the request, refreshed role and member link send the user to the portal.
     if (role === 'member' && memberId) window.location.replace('/portal');
   }, [role, memberId]);
 

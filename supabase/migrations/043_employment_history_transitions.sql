@@ -1,4 +1,7 @@
--- Preserve employment history and keep the current company projection in sync.
+-- Preserve a member's job history and keep the current company projection in sync.
+-- Adds a one-current-position constraint and an operation for job changes and
+-- corrections. A change closes the prior row; a correction edits it in place.
+-- The migration stops if existing data already has multiple current positions.
 
 DO $$
 BEGIN

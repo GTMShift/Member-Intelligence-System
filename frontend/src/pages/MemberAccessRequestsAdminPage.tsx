@@ -28,6 +28,7 @@ const STATUS_STYLES: Record<MemberAccessRequestStatus, string> = {
 
 const DECIDED_REQUEST_VISIBILITY_MS = 24 * 60 * 60 * 1000;
 
+// Hide completed decisions from this queue after a day; the request and its decision remain stored.
 function decidedRequestExpiresAt(request: MemberAccessRequest): number | null {
   if (request.status !== 'approved' && request.status !== 'rejected') return null;
   const decidedAt = Date.parse(request.reviewed_at ?? request.submitted_at);

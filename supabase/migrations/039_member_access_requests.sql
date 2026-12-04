@@ -1,5 +1,6 @@
--- Store self-submitted member details for trusted review without creating or
--- linking a live member record from the browser.
+-- Store self-submitted member details for trusted admin review without creating
+-- or linking a live member record from the browser. Requesters can read only
+-- their own request; admins can review it. This migration does not grant access.
 create table if not exists public.member_access_requests (
   id uuid primary key default gen_random_uuid(),
   auth_user_id uuid not null references auth.users(id) on delete cascade,

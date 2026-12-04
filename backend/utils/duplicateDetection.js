@@ -1,3 +1,4 @@
+// Normalize text and identifiers so case, punctuation, accents, and URL formatting do not hide a match.
 function normalizeText(value) {
   return String(value ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
@@ -31,6 +32,7 @@ function similarity(left, right) {
   const aPairs = bigrams(a);
   const bPairs = bigrams(b);
   if (!aPairs.length || !bPairs.length) return 0;
+  // Sørensen-Dice overlap on character pairs tolerates small name spelling differences.
   const remaining = [...bPairs];
   let matches = 0;
   for (const pair of aPairs) {
@@ -90,6 +92,7 @@ function buildDuplicateCandidates(members) {
         || (nameSimilarity >= 0.82 && (sharedCompany || sharedRole));
       if (!strong && !supportedSecondary) continue; // Name-only and phone-only matches are too weak to propose.
 
+      // Use the strongest matching rule as a review tier; this is not an additive or calibrated probability.
       let confidence = 0.78;
       if (reasons.some((reason) => reason.field === 'email') && reasons.some((reason) => reason.field === 'linkedin_url')) confidence = 0.995;
       else if (strong) confidence = 0.96;

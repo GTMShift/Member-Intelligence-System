@@ -151,6 +151,7 @@ function createDuplicateReviewRouter(client = require('../supabaseClient')) {
       return res.status(400).json({ error: 'Choose a survivor profile and valid field sources' });
     }
     try {
+      // The database function locks and updates the pair and linked records in one transaction.
       const { data, error } = await client.rpc('merge_duplicate_members', {
         p_pair_id: req.params.id,
         p_survivor_id: survivorId,

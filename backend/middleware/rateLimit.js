@@ -1,4 +1,5 @@
 function createRateLimiter({ windowMs, maxRequests }) {
+  // Counts are process-local; multiple server instances need a shared store for a global limit.
   const requests = new Map();
   let lastCleanup = Date.now();
 

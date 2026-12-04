@@ -52,6 +52,7 @@ router.post('/', async (req, res) => {
   const { id } = req.params;
   const run_type = req.body.run_type || 'manual';
 
+  // The route permits members, but the URL's member ID must still match their trusted profile link.
   if (req.profile.role === 'member' && req.profile.member_id !== id) {
     return res.status(403).json({ error: 'Members can only enrich their own profile' });
   }

@@ -15,6 +15,7 @@ export interface MemberAccessRequest {
 export async function submitMyMemberAccessRequest(
   submittedData: Record<string, unknown>,
 ): Promise<string> {
+  // The RPC derives the requester from auth.uid(); the browser does not choose an account or member ID.
   const { data, error } = await supabase.rpc('submit_my_member_access_request', {
     p_data: submittedData,
   });

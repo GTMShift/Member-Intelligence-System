@@ -1,4 +1,7 @@
--- 038: restrict database access using the existing trusted profiles role/link.
+-- 038: enforce member/admin access rules inside the database.
+-- Adds trusted role/member lookup helpers, row-level policies, and scoped RPCs
+-- for profile edits and privileged operations. Authorization comes from
+-- profiles.role and profiles.member_id, not values supplied by the browser.
 
 create or replace function public.is_current_user_admin()
 returns boolean
