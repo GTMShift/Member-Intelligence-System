@@ -1,5 +1,7 @@
--- Turn a signed-in member access request into a real, admin-approved member
--- link. Public Join Us applications remain a separate workflow.
+-- Add final accept/reject decisions for signed-in member access requests.
+-- Acceptance creates or safely reuses a member record and links the applicant's
+-- profile; rejection keeps the request without granting portal access. Public
+-- Join Us applications remain a separate workflow.
 
 alter table public.member_profile
   add column if not exists oversees_other boolean not null default false,

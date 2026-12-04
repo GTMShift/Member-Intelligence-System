@@ -7,6 +7,7 @@ router.get('/:enrichment_id', async (req, res) => {
   const { enrichment_id } = req.params;
 
   if (req.profile.role === 'member') {
+    // Verify this run belongs to the caller before asking the paid provider for its result.
     const { data: run, error } = await supabase
       .from('enrichment_runs')
       .select('id')

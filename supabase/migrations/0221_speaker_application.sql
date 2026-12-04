@@ -1,0 +1,2 @@
+-- Intentionally empty placeholder; this historical version currently contains
+-- no schema operation and does not create or alter the speaker-application schema.

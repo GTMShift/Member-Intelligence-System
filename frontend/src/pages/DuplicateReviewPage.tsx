@@ -128,6 +128,7 @@ export function DuplicateReviewPage() {
     if (!selectedPair) return;
     const survivor = survivorSide === 'a' ? selectedPair.member_a : selectedPair.member_b;
     const merged = survivorSide === 'a' ? selectedPair.member_b : selectedPair.member_a;
+    // A match score only queues candidates; an administrator must confirm the irreversible merge.
     if (!window.confirm(`Keep ${survivor.first_name} ${survivor.last_name} and merge ${merged.first_name} ${merged.last_name} into it? The duplicate will be archived, linked records reassigned, and the decision recorded in the merge audit.`)) return;
     setBusy(true);
     setError(null);

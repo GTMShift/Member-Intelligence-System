@@ -1,4 +1,7 @@
--- Duplicate candidate review and admin-confirmed merge support.
+-- Store suspected duplicate pairs and support admin-confirmed member merges.
+-- The merge function validates the selected survivor and field sources, moves
+-- eligible linked records, preserves an audit snapshot, and archives the source.
+-- Candidate scoring and scan orchestration live in the backend, not this migration.
 CREATE TABLE public.duplicate_review_pairs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   member_low_id uuid NOT NULL REFERENCES public.members(id) ON DELETE CASCADE,
